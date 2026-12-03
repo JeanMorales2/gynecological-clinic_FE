@@ -6,6 +6,8 @@ export type TabItem = {
   label: string;
   value: string;
   content: ReactNode;
+  /** Mantiene el contenido montado (oculto) al cambiar de pestaña, para no perder estado local. */
+  keepMounted?: boolean;
 };
 
 export type TabsProps = {
@@ -42,9 +44,15 @@ export function Tabs({ tabs, defaultValue, className = "" }: TabsProps) {
           );
         })}
       </div>
-      <div aria-labelledby={`tab-${activeTab.value}`} className="pt-5" id={`tab-panel-${activeTab.value}`} role="tabpanel">
-        {activeTab.content}
-      </div>
+      {tabs.map((tab) => {
+        const isActive = tab.value === activeTab.value;
+        if (!isActive && !tab.keepMounted) return null;
+        return (
+          <div aria-labelledby={`tab-${tab.value}`} className="pt-5" hidden={!isActive} id={`tab-panel-${tab.value}`} key={tab.value} role="tabpanel">
+            {tab.content}
+          </div>
+        );
+      })}
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Button, Card, Icon, Modal, useConfirmDialog } from "@/components/ui";
 import { PatientSearchPicker } from "@/components/patient-search-picker";
+import { EstudiosPaciente } from "@/features/estudios";
 import { getPatient, type Patient } from "@/features/pacientes";
 import { clinicalHistoryPdfDownloadUrl, ClinicalEntryForm, ClinicalTimeline, createClinicalEntry, HistoriaClinicaApiError, listClinicalEntries, updateClinicalEntry, type ClinicalEntry, type ClinicalEntryFormValues } from "@/features/historia-clinica";
 import { hasPermission, useSession } from "@/stores/session";
@@ -36,8 +37,12 @@ export default function Page() {
   const { confirm } = useConfirmDialog();
   const { user } = useSession();
   const [selectedPatient, setSelectedPatient] = useState<Pick<Patient, "id" | "nombreCompleto"> | null>(null);
-  const [patientDetail, setPatientDetail] = useState<Patient | null>(null);
-  const [latestEntry, setLatestEntry] = useState<ClinicalEntry | null>(null);
+  // Lo cargado se guarda junto al id de la paciente a la que pertenece: así, al cambiar de paciente
+  // nunca se muestra el resumen de la anterior mientras llega el nuevo (sin resetear estado en el effect).
+  const [detailState, setDetailState] = useState<{ patientId: string; patient: Patient | null } | null>(null);
+  const [latestState, setLatestState] = useState<{ patientId: string; entry: ClinicalEntry | null } | null>(null);
+  const patientDetail = selectedPatient && detailState?.patientId === selectedPatient.id ? detailState.patient : null;
+  const latestEntry = selectedPatient && latestState?.patientId === selectedPatient.id ? latestState.entry : null;
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<ClinicalEntry | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -47,10 +52,11 @@ export default function Page() {
   const canManage = hasPermission(user, "historia_clinica.gestionar");
 
   useEffect(() => {
-    if (!selectedPatient) { setPatientDetail(null); setLatestEntry(null); return; }
+    if (!selectedPatient) return;
+    const patientId = selectedPatient.id;
     let isCurrent = true;
-    void getPatient(selectedPatient.id).then((patient) => { if (isCurrent) setPatientDetail(patient); }).catch(() => { if (isCurrent) setPatientDetail(null); });
-    void listClinicalEntries({ patientId: selectedPatient.id, page: 1, pageSize: 1 }).then((result) => { if (isCurrent) setLatestEntry(result.items[0] ?? null); }).catch(() => { if (isCurrent) setLatestEntry(null); });
+    void getPatient(patientId).then((patient) => { if (isCurrent) setDetailState({ patientId, patient }); }).catch(() => { if (isCurrent) setDetailState({ patientId, patient: null }); });
+    void listClinicalEntries({ patientId, page: 1, pageSize: 1 }).then((result) => { if (isCurrent) setLatestState({ patientId, entry: result.items[0] ?? null }); }).catch(() => { if (isCurrent) setLatestState({ patientId, entry: null }); });
     return () => { isCurrent = false; };
   }, [selectedPatient, refreshKey]);
 
@@ -75,7 +81,7 @@ export default function Page() {
   return <div className="space-y-6">
     <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><h1 className="text-2xl font-semibold tracking-tight text-text">Historia clínica</h1><p className="mt-1 text-sm text-text-secondary">Consultas, controles y resultados ordenados por paciente.</p></div>{selectedPatient ? <div className="flex flex-wrap gap-2"><a download href={clinicalHistoryPdfDownloadUrl(selectedPatient.id)} target="_blank"><Button variant="outline">Exportar PDF</Button></a>{canManage ? <Button leadingIcon={<Icon name="plus" size={18} />} onClick={openNewModal}>Nueva entrada</Button> : null}</div> : null}</div>
     <Card allowOverflow title="Buscar paciente"><PatientSearchPicker onSelect={setSelectedPatient} selectedPatient={selectedPatient} /></Card>
-    {!selectedPatient ? <Card><div className="flex items-start gap-3"><Icon className="mt-0.5 text-text-secondary" name="patients" size={22} /><div><h2 className="font-semibold text-text">Elegí un paciente</h2><p className="mt-1 text-sm text-text-secondary">Buscá por nombre para consultar su línea de tiempo clínica.</p></div></div></Card> : <div className="space-y-4"><p className="text-sm text-text-secondary">Historia de <span className="font-semibold text-text">{selectedPatient.nombreCompleto}</span></p>{patientDetail ? <PatientSummary latestEntry={latestEntry} patient={patientDetail} /> : null}<ClinicalTimeline canManage={canManage} onEdit={openEditModal} patientId={selectedPatient.id} refreshKey={refreshKey} /></div>}
+    {!selectedPatient ? <Card><div className="flex items-start gap-3"><Icon className="mt-0.5 text-text-secondary" name="patients" size={22} /><div><h2 className="font-semibold text-text">Elegí un paciente</h2><p className="mt-1 text-sm text-text-secondary">Buscá por nombre para consultar su línea de tiempo clínica.</p></div></div></Card> : <div className="space-y-4"><p className="text-sm text-text-secondary">Historia de <span className="font-semibold text-text">{selectedPatient.nombreCompleto}</span></p>{patientDetail ? <PatientSummary latestEntry={latestEntry} patient={patientDetail} /> : null}{hasPermission(user, "estudios.gestionar") ? <EstudiosPaciente key={selectedPatient.id} patientId={selectedPatient.id} /> : null}<ClinicalTimeline canManage={canManage} onEdit={openEditModal} patientId={selectedPatient.id} refreshKey={refreshKey} /></div>}
     <Modal isOpen={isModalOpen} onClose={() => void closeModal()} title={editingEntry ? "Corregir entrada clínica" : "Nueva entrada clínica"}><ClinicalEntryForm entry={editingEntry} isSubmitting={isSubmitting} key={editingEntry?.id ?? "new"} onCancel={() => void closeModal()} onDirtyChange={setIsFormDirty} onSubmit={submitEntry} submitError={formError} /></Modal>
   </div>;
 }
