@@ -43,10 +43,33 @@ export default function Page() {
     }
   }, []);
 
+  // Carga inicial: el estado ya arranca en "cargando", por eso aquí no se resetea de forma síncrona
+  // (eso lo hace `loadAll`, usado por el botón "Reintentar").
   useEffect(() => {
     if (isSessionLoading || user?.role !== "Admin") return;
-    void loadAll();
-  }, [isSessionLoading, user, loadAll]);
+    let active = true;
+    void (async () => {
+      try {
+        const [loadedPermissions, loadedRoles] = await Promise.all([listPermissions(), listRoles()]);
+        if (!active) return;
+        setPermissions(loadedPermissions);
+        setRoles(loadedRoles);
+        setLoadError("");
+      } catch (reason) {
+        if (!active) return;
+        setLoadError(
+          reason instanceof PermisosApiError || reason instanceof RolesApiError
+            ? reason.message
+            : "No se pudo cargar la lista de permisos y roles.",
+        );
+      } finally {
+        if (active) setIsLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [isSessionLoading, user]);
 
   async function handleToggle(
     permissionKey: string,
