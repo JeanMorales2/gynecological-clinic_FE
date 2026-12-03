@@ -7,6 +7,8 @@ export type StaffUser = {
   role: StaffRole;
   activo: boolean;
   createdAtUtc: string;
+  /** Si el usuario ya tiene registradas las respuestas de las 3 preguntas de recuperación. */
+  recuperacionConfigurada: boolean;
 };
 
 export type CreateStaffInput = {
@@ -15,9 +17,10 @@ export type CreateStaffInput = {
   nombreCompleto: string;
   telefono: string | null;
   role: StaffRole;
+  respuestasRecuperacion: string[];
 };
 
-export type UpdateStaffInput = Omit<CreateStaffInput, "email" | "password">;
+export type UpdateStaffInput = Omit<CreateStaffInput, "email" | "password" | "respuestasRecuperacion">;
 
 export class UsuariosApiError extends Error {
   constructor(
@@ -78,4 +81,20 @@ export function reactivateStaff(id: string) {
     `/api/usuarios/${encodeURIComponent(id)}/reactivar`,
     { method: "POST" },
   );
+}
+
+export function resetStaffPassword(id: string, newPassword: string) {
+  return request<void>(`/api/usuarios/${encodeURIComponent(id)}/password`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ newPassword }),
+  });
+}
+
+export function setStaffRecoveryAnswers(id: string, respuestas: string[]) {
+  return request<void>(`/api/usuarios/${encodeURIComponent(id)}/recuperacion`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ respuestas }),
+  });
 }

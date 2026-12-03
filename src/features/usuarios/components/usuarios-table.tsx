@@ -9,6 +9,8 @@ type UsuariosTableProps = {
   onEdit: (user: StaffUser) => void;
   onDeactivate: (user: StaffUser) => void;
   onReactivate: (user: StaffUser) => void;
+  onResetPassword: (user: StaffUser) => void;
+  onEditRecovery: (user: StaffUser) => void;
 };
 
 const roleLabels: Record<string, string> = {
@@ -22,6 +24,8 @@ export function UsuariosTable({
   onDeactivate,
   onEdit,
   onReactivate,
+  onResetPassword,
+  onEditRecovery,
   users,
 }: UsuariosTableProps) {
   const columns: TableColumn<StaffUser>[] = [
@@ -45,6 +49,13 @@ export function UsuariosTable({
       ),
     },
     {
+      key: "recuperacionConfigurada",
+      header: "Recuperación",
+      render: (user) => user.recuperacionConfigurada
+        ? <Badge icon={<Icon name="check" size={16} />} tone="success">Configurada</Badge>
+        : <Badge icon={<Icon name="alert" size={16} />} tone="warning">Sin preguntas</Badge>,
+    },
+    {
       key: "id",
       header: "Acciones",
       render: (user) => (
@@ -57,6 +68,24 @@ export function UsuariosTable({
             variant="ghost"
           >
             Editar
+          </Button>
+          <Button
+            aria-label={`Cambiar contraseña de ${user.nombreCompleto}`}
+            disabled={isUpdatingId === user.id}
+            onClick={() => onResetPassword(user)}
+            size="sm"
+            variant="ghost"
+          >
+            Contraseña
+          </Button>
+          <Button
+            aria-label={`Actualizar preguntas de recuperación de ${user.nombreCompleto}`}
+            disabled={isUpdatingId === user.id}
+            onClick={() => onEditRecovery(user)}
+            size="sm"
+            variant="ghost"
+          >
+            Preguntas
           </Button>
           {user.activo ? (
             <Button

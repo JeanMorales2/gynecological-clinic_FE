@@ -5,21 +5,21 @@ const backendUrl = process.env.BACKEND_INTERNAL_URL ?? process.env.NEXT_PUBLIC_A
 export async function POST(request: Request) {
   if (!backendUrl) return NextResponse.json({ message: "La API no está configurada." }, { status: 500 });
 
-  let payload: { token?: unknown; newPassword?: unknown };
-  try { payload = await request.json() as { token?: unknown; newPassword?: unknown }; }
+  let payload: { email?: unknown; respuestas?: unknown; newPassword?: unknown };
+  try { payload = await request.json() as typeof payload; }
   catch { return NextResponse.json({ message: "Solicitud inválida." }, { status: 400 }); }
-  if (typeof payload.token !== "string" || typeof payload.newPassword !== "string")
+  if (typeof payload.email !== "string" || typeof payload.newPassword !== "string" || !Array.isArray(payload.respuestas) || payload.respuestas.some((item) => typeof item !== "string"))
     return NextResponse.json({ message: "Solicitud inválida." }, { status: 400 });
 
   try {
-    const response = await fetch(`${backendUrl}/api/auth/resetear-password`, {
+    const response = await fetch(`${backendUrl}/api/auth/recuperar-password`, {
       method: "POST", cache: "no-store",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token: payload.token, newPassword: payload.newPassword }),
+      body: JSON.stringify({ email: payload.email, respuestas: payload.respuestas, newPassword: payload.newPassword }),
     });
     const body = await response.text();
     if (!body) return new NextResponse(null, { status: response.status });
     try { return NextResponse.json(JSON.parse(body), { status: response.status }); }
-    catch { return new NextResponse(body, { status: response.status, headers: { "Content-Type": response.headers.get("Content-Type") ?? "text/plain" } }); }
+    catch { return NextResponse.json({ message: "La API devolvió una respuesta inválida." }, { status: 502 }); }
   } catch { return NextResponse.json({ message: "No se pudo comunicar con la API." }, { status: 502 }); }
 }

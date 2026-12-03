@@ -13,23 +13,26 @@ export async function login(credentials: LoginCredentials): Promise<LoginRespons
 
 export async function logout(): Promise<void> { await fetch("/api/auth/logout", { method: "POST" }); }
 
-export async function requestPasswordReset(email: string): Promise<void> {
-  await fetch("/api/auth/solicitar-reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
+/** Las 3 preguntas personales de recuperación (iguales para todos los usuarios). */
+export async function getRecoveryQuestions(): Promise<string[]> {
+  const response = await fetch("/api/auth/preguntas-recuperacion", { cache: "no-store" });
+  if (!response.ok) throw new Error("No se pudieron cargar las preguntas de recuperación.");
+  return response.json() as Promise<string[]>;
 }
 
-export class ResetPasswordError extends Error { }
+export class RecoverPasswordError extends Error { }
 
-export async function resetPassword(token: string, newPassword: string): Promise<void> {
-  const response = await fetch("/api/auth/resetear-password", {
+export async function recoverPassword(email: string, respuestas: string[], newPassword: string): Promise<void> {
+  const response = await fetch("/api/auth/recuperar-password", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ token, newPassword }),
+    body: JSON.stringify({ email, respuestas, newPassword }),
   });
   if (!response.ok) {
     const payload: unknown = await response.json().catch(() => null);
     const message = payload && typeof payload === "object" && "message" in payload && typeof payload.message === "string"
       ? payload.message : "No se pudo restablecer la contraseña.";
-    throw new ResetPasswordError(message);
+    throw new RecoverPasswordError(message);
   }
 }
 

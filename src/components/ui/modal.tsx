@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Icon } from "./icon";
 
 export type ModalSize = "md" | "lg" | "xl";
@@ -69,7 +70,9 @@ export function Modal({ children, footer, isOpen, onClose, overlayClassName = ""
     }
   }
 
-  return (
+  // Se renderiza en document.body: si el modal se declara dentro de un ancestro con backdrop-filter, transform
+  // o sticky (p. ej. la cabecera de la consulta), `fixed` se ancla a ese ancestro y el diálogo se sale de pantalla.
+  return createPortal(
     <div
       className={`fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 ${overlayClassName}`}
       onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
@@ -90,6 +93,7 @@ export function Modal({ children, footer, isOpen, onClose, overlayClassName = ""
         <div className="px-5 py-4 text-text-secondary">{children}</div>
         {footer ? <footer className="flex flex-wrap justify-end gap-3 border-t border-border px-5 py-4">{footer}</footer> : null}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

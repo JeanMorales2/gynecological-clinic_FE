@@ -12,7 +12,8 @@ import { todayInClinicTimezone } from "@/lib/dates";
 import { hasPermission, useSession } from "@/stores/session";
 
 const textareaClass = "min-h-24 w-full rounded-lg border border-border bg-surface px-3 py-2 text-base text-text outline-none placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:bg-bg disabled:text-text-muted";
-const blankToNull = (value: string) => value.trim() || null;
+// No recorta al escribir (si no, la barra espaciadora "no hace nada"); el backend normaliza al guardar.
+const blankToNull = (value: string) => (value.trim() ? value : null);
 const numberValue = (value: string) => value === "" ? null : Number(value);
 function copyForSave(consulta: Consulta): UpdateConsultaInput {
   return {

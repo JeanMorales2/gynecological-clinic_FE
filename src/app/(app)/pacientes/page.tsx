@@ -5,6 +5,7 @@ import { Button, Card, Icon, Input, Modal, PageMessage, useConfirmDialog } from 
 import { useDebounce } from "@/hooks/use-debounce";
 import { createPatient, deactivatePatient, listPatients, PacienteForm, PacientesApiError, PacientesTable, reactivatePatient, updatePatient, type PagedPatients, type Patient, type PatientInput } from "@/features/pacientes";
 import { createProspect, ProspectosApiError } from "@/features/prospeccion";
+import { PatientWhatsappModal } from "@/features/whatsapp";
 
 type ReferidoInput = {
   nombreCompleto: string;
@@ -31,6 +32,7 @@ export default function Page() {
   const [formError, setFormError] = useState("");
   const [actionError, setActionError] = useState("");
   const [isUpdatingId, setIsUpdatingId] = useState<string | null>(null);
+  const [messagePatient, setMessagePatient] = useState<Patient | null>(null);
 
   useEffect(() => {
     let isCurrent = true;
@@ -113,9 +115,10 @@ export default function Page() {
     </div>
     <PageMessage message={actionError} />
     {loadError ? <><PageMessage message={loadError} /><Card><div className="space-y-3"><Button onClick={reload} variant="outline">Reintentar</Button></div></Card></> : null}
-    {!loadError ? (isLoading ? <p className="text-sm text-text-secondary" role="status">Cargando pacientes...</p> : <PacientesTable isUpdatingId={isUpdatingId} onDeactivate={(patient) => void handleDeactivate(patient)} onEdit={openEditPatientModal} onNextPage={() => setPage((current) => Math.min(current + 1, totalPages))} onPreviousPage={() => setPage((current) => Math.max(current - 1, 1))} onReactivate={(patient) => void handleReactivate(patient)} page={result.page} pageSize={result.pageSize} patients={result.items} totalCount={result.totalCount} />) : null}
+    {!loadError ? (isLoading ? <p className="text-sm text-text-secondary" role="status">Cargando pacientes...</p> : <PacientesTable isUpdatingId={isUpdatingId} onDeactivate={(patient) => void handleDeactivate(patient)} onEdit={openEditPatientModal} onNextPage={() => setPage((current) => Math.min(current + 1, totalPages))} onPreviousPage={() => setPage((current) => Math.max(current - 1, 1))} onReactivate={(patient) => void handleReactivate(patient)} onSendMessage={setMessagePatient} page={result.page} pageSize={result.pageSize} patients={result.items} totalCount={result.totalCount} />) : null}
     <Modal isOpen={isModalOpen} onClose={closeModal} size="xl" title={editingPatient ? "Editar paciente" : "Nuevo paciente"}>
       <PacienteForm isSubmitting={isSubmitting} key={editingPatient?.id ?? "new"} onCancel={() => void closeModal()} onDirtyChange={setIsFormDirty} onSubmit={handleSubmit} patient={editingPatient} submitError={formError} />
     </Modal>
+    <PatientWhatsappModal onClose={() => setMessagePatient(null)} patient={messagePatient} />
   </div>;
 }

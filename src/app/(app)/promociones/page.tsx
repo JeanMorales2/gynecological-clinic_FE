@@ -8,12 +8,14 @@ import {
   deletePromotion,
   discardPromotion,
   generatePromotionsNow,
+  markPromotionSent,
   PromocionesApiError,
   PromotionForm,
   PromotionsList,
   type Promotion,
   type PromotionStatus,
 } from "@/features/promociones";
+import { WhatsappMessageModal } from "@/features/whatsapp";
 import { hasPermission, useSession } from "@/stores/session";
 export default function Page() {
   const { confirm } = useConfirmDialog();
@@ -28,6 +30,7 @@ export default function Page() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isFormDirty, setIsFormDirty] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [sendingPromotion, setSendingPromotion] = useState<Promotion | null>(null);
   const canManage = hasPermission(user, "promociones.gestionar");
   async function closeModal() {
     if (working) return;
@@ -166,8 +169,17 @@ export default function Page() {
         estado={estado || undefined}
         onDelete={remove}
         onDiscard={discard}
+        onSend={setSendingPromotion}
         patientId={patient?.id}
         refreshKey={refreshKey}
+      />
+      <WhatsappMessageModal
+        isOpen={sendingPromotion !== null}
+        onClose={() => setSendingPromotion(null)}
+        phones={sendingPromotion?.patientTelefono ? [{ label: "Teléfono", value: sendingPromotion.patientTelefono }] : []}
+        recipientName={sendingPromotion?.patientNombreCompleto ?? "la paciente"}
+        templates={sendingPromotion ? [{ id: sendingPromotion.id, label: sendingPromotion.titulo, message: `${sendingPromotion.titulo} ${sendingPromotion.mensaje}`, onSent: async () => { await markPromotionSent(sendingPromotion.id); setRefreshKey((x) => x + 1); } }] : []}
+        title="Enviar promoción por WhatsApp"
       />
       <Modal isOpen={isModalOpen} onClose={() => void closeModal()} title="Nueva promoción">
         <PromotionForm

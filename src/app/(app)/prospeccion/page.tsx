@@ -6,7 +6,7 @@ import { useDebounce } from "@/hooks/use-debounce";
 import {
   convertProspect,
   createProspect,
-  inviteProspect,
+  markProspectContacted,
   listProspects,
   ProspectoForm,
   ProspectosApiError,
@@ -20,6 +20,7 @@ import {
   type ProspectInput,
   type ProspectStatus,
 } from "@/features/prospeccion";
+import { firstName, prospectInvitationMessage, WhatsappMessageModal, type WhatsappTemplate } from "@/features/whatsapp";
 
 const pageSize = 10;
 const emptyResult: PagedProspects = {
@@ -57,7 +58,7 @@ export default function Page() {
   const [formError, setFormError] = useState("");
   const [isProspectFormDirty, setIsProspectFormDirty] = useState(false);
   const [isConvertFormDirty, setIsConvertFormDirty] = useState(false);
-  const [inviteMessage, setInviteMessage] = useState("");
+  const [messageProspect, setMessageProspect] = useState<Prospect | null>(null);
 
   useEffect(() => {
     let isCurrent = true;
@@ -171,24 +172,11 @@ export default function Page() {
     }
   }
 
-  async function handleInvite(prospect: Prospect) {
-    setInviteMessage("");
-    try {
-      const result = await inviteProspect(prospect.id);
-      setInviteMessage(
-        result.emailEnviado
-          ? "El correo de invitación se envió correctamente."
-          : `No se pudo enviar el correo de invitación${result.errorEnvio ? `: ${result.errorEnvio}` : "."}`,
-      );
-      reload();
-    } catch (reason) {
-      setInviteMessage(
-        reason instanceof ProspectosApiError
-          ? reason.message
-          : "No se pudo procesar la invitación por correo.",
-      );
-    }
-  }
+  // El envío es manual por WhatsApp; al abrir la conversación se registra al prospecto como contactado.
+  const messageTemplates: WhatsappTemplate[] = messageProspect ? [
+    { id: "invitacion", label: "Invitación a primera consulta", message: prospectInvitationMessage(messageProspect.nombreCompleto), onSent: async () => { await markProspectContacted(messageProspect.id); reload(); } },
+    { id: "libre", label: "Mensaje libre", message: `Hola ${firstName(messageProspect.nombreCompleto)}, `, onSent: async () => { await markProspectContacted(messageProspect.id); reload(); } },
+  ] : [];
 
   const totalPages = Math.max(1, Math.ceil(result.totalCount / pageSize));
   return (
@@ -229,7 +217,6 @@ export default function Page() {
           Nuevo prospecto
         </Button>
       </div>
-      {inviteMessage ? <PageMessage message={inviteMessage} variant={inviteMessage.startsWith("El correo") ? "success" : "error"} /> : null}
       {loadError ? (
         <><PageMessage message={loadError} /><Card>
           <div className="space-y-3">
@@ -248,7 +235,7 @@ export default function Page() {
           <ProspectosTable
             onConvert={openConvertModal}
             onEdit={openEditProspectModal}
-            onInvite={(prospect) => void handleInvite(prospect)}
+            onSendMessage={setMessageProspect}
             onNextPage={() =>
               setPage((current) => Math.min(current + 1, totalPages))
             }
@@ -277,6 +264,14 @@ export default function Page() {
           submitError={formError}
         />
       </Modal>
+      <WhatsappMessageModal
+        isOpen={messageProspect !== null}
+        onClose={() => setMessageProspect(null)}
+        phones={messageProspect ? [{ label: "Teléfono", value: messageProspect.telefono }, ...(messageProspect.telefonoAlternativo ? [{ label: "Alternativo", value: messageProspect.telefonoAlternativo }] : [])] : []}
+        recipientName={messageProspect?.nombreCompleto ?? ""}
+        templates={messageTemplates}
+        title="Enviar mensaje por WhatsApp"
+      />
       <Modal
         isOpen={isConvertModalOpen}
         onClose={() => void closeConvertModal()}

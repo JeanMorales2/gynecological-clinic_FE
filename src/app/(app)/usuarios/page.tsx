@@ -7,7 +7,10 @@ import {
   deactivateStaff,
   listStaff,
   reactivateStaff,
+  resetStaffPassword,
+  setStaffRecoveryAnswers,
   updateStaff,
+  UsuarioCredencialesForm,
   UsuarioForm,
   UsuariosApiError,
   UsuariosTable,
@@ -29,6 +32,9 @@ export default function Page() {
   const [isFormDirty, setIsFormDirty] = useState(false);
   const [formError, setFormError] = useState("");
   const [isUpdatingId, setIsUpdatingId] = useState<string | null>(null);
+  const [credentials, setCredentials] = useState<{ user: StaffUser; kind: "password" | "recuperacion" } | null>(null);
+  const [credentialsError, setCredentialsError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
 
   const loadUsers = useCallback(async () => {
     setIsLoading(true);
@@ -119,6 +125,7 @@ export default function Page() {
           nombreCompleto: values.nombreCompleto,
           telefono: values.telefono,
           role: values.role,
+          respuestasRecuperacion: values.respuestasRecuperacion ?? [],
         });
         setUsers((currentUsers) => [...currentUsers, createdUser]);
       }
@@ -129,6 +136,31 @@ export default function Page() {
           ? reason.message
           : "No se pudo guardar el usuario.",
       );
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  function openCredentials(staffUser: StaffUser, kind: "password" | "recuperacion") {
+    setCredentials({ user: staffUser, kind });
+    setCredentialsError("");
+    setSuccessMessage("");
+  }
+
+  async function saveCredentials(action: () => Promise<void>, successText: string, markConfigured: boolean) {
+    if (!credentials) return;
+    setIsSubmitting(true);
+    setCredentialsError("");
+    try {
+      await action();
+      if (markConfigured) {
+        const userId = credentials.user.id;
+        setUsers((currentUsers) => currentUsers.map((currentUser) => currentUser.id === userId ? { ...currentUser, recuperacionConfigurada: true } : currentUser));
+      }
+      setSuccessMessage(successText);
+      setCredentials(null);
+    } catch (reason) {
+      setCredentialsError(reason instanceof UsuariosApiError ? reason.message : "No se pudo guardar el cambio.");
     } finally {
       setIsSubmitting(false);
     }
@@ -227,6 +259,7 @@ export default function Page() {
       </div>
 
       <PageMessage message={actionError} />
+      {successMessage ? <PageMessage message={successMessage} variant="success" /> : null}
       {loadError ? (
         <><PageMessage message={loadError} /><Card>
           <div className="space-y-3">
@@ -246,7 +279,9 @@ export default function Page() {
             isUpdatingId={isUpdatingId}
             onDeactivate={(staffUser) => void handleDeactivate(staffUser)}
             onEdit={openEditUserModal}
+            onEditRecovery={(staffUser) => openCredentials(staffUser, "recuperacion")}
             onReactivate={(staffUser) => void handleReactivate(staffUser)}
+            onResetPassword={(staffUser) => openCredentials(staffUser, "password")}
             users={users}
           />
         )
@@ -266,6 +301,25 @@ export default function Page() {
           submitError={formError}
           user={editingUser}
         />
+      </Modal>
+
+      <Modal
+        isOpen={credentials !== null}
+        onClose={() => { if (!isSubmitting) setCredentials(null); }}
+        title={credentials?.kind === "password" ? "Cambiar contraseña" : "Preguntas de recuperación"}
+      >
+        {credentials ? (
+          <UsuarioCredencialesForm
+            isSubmitting={isSubmitting}
+            key={`${credentials.user.id}-${credentials.kind}`}
+            kind={credentials.kind}
+            onCancel={() => setCredentials(null)}
+            onSubmitAnswers={(answers) => saveCredentials(() => setStaffRecoveryAnswers(credentials.user.id, answers), `Se actualizaron las preguntas de recuperación de ${credentials.user.nombreCompleto}.`, true)}
+            onSubmitPassword={(newPassword) => saveCredentials(() => resetStaffPassword(credentials.user.id, newPassword), `Se cambió la contraseña de ${credentials.user.nombreCompleto}.`, false)}
+            submitError={credentialsError}
+            userName={credentials.user.nombreCompleto}
+          />
+        ) : null}
       </Modal>
     </div>
   );

@@ -79,12 +79,7 @@ export function convertProspect(id: string, input: ConvertProspectInput) {
   });
 }
 
-export type InviteProspectResult = {
-  prospect: Prospect;
-  emailEnviado: boolean;
-  errorEnvio: string | null;
-};
-
-export function inviteProspect(id: string) {
-  return request<InviteProspectResult>(`/api/prospectos/${encodeURIComponent(id)}/invitar`, { method: "POST" });
+/** Registra que ya se le escribió al prospecto (Nuevo → Contactado); el envío en sí se hace por WhatsApp. */
+export function markProspectContacted(id: string) {
+  return request<Prospect>(`/api/prospectos/${encodeURIComponent(id)}/contactado`, { method: "POST" });
 }

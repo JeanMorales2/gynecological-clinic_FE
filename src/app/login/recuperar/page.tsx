@@ -1,5 +1,5 @@
-import { RequestPasswordResetForm } from "@/features/auth";
+import { RecoverPasswordForm } from "@/features/auth";
 
 export default function RecuperarPasswordPage() {
-  return <RequestPasswordResetForm />;
+  return <RecoverPasswordForm />;
 }

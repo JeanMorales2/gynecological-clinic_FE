@@ -3,6 +3,8 @@ export {
   deactivateStaff,
   listStaff,
   reactivateStaff,
+  resetStaffPassword,
+  setStaffRecoveryAnswers,
   updateStaff,
   UsuariosApiError,
 } from "./usuarios";

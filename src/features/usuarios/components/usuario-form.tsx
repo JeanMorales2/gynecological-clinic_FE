@@ -4,10 +4,12 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Button, Icon, Input, Select } from "@/components/ui";
 import { listRoles, RolesApiError } from "@/features/roles";
 import type { StaffRole, StaffUser } from "../api";
+import { RecoveryAnswersFields } from "./recovery-answers-fields";
 
 export type UsuarioFormValues = {
   email?: string;
   password?: string;
+  respuestasRecuperacion?: string[];
   nombreCompleto: string;
   telefono: string | null;
   role: StaffRole;
@@ -32,6 +34,7 @@ export function UsuarioForm({ isSubmitting, onCancel, onDirtyChange, onSubmit, s
   const isEditing = Boolean(user);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [answers, setAnswers] = useState<string[]>(["", "", ""]);
   const [nombreCompleto, setNombreCompleto] = useState(user?.nombreCompleto ?? "");
   const [telefono, setTelefono] = useState(user?.telefono ?? "");
   const [role, setRole] = useState<StaffRole>(user?.role ?? "Recepcionista");
@@ -57,10 +60,14 @@ export function UsuarioForm({ isSubmitting, onCancel, onDirtyChange, onSubmit, s
       setValidationError("Ingresá el correo electrónico y la contraseña inicial.");
       return;
     }
+    if (!isEditing && answers.some((answer) => answer.trim().length < 2)) {
+      setValidationError("Respondé las tres preguntas de recuperación (mínimo 2 caracteres cada una).");
+      return;
+    }
 
     setValidationError("");
     await onSubmit({
-      ...(isEditing ? {} : { email: email.trim(), password }),
+      ...(isEditing ? {} : { email: email.trim(), password, respuestasRecuperacion: answers.map((answer) => answer.trim()) }),
       nombreCompleto: normalizedName,
       telefono: telefono.trim() || null,
       role,
@@ -77,6 +84,7 @@ export function UsuarioForm({ isSubmitting, onCancel, onDirtyChange, onSubmit, s
       </> : null}
       <Input autoComplete="name" label="Nombre completo" onChange={(event) => setNombreCompleto(event.target.value)} required value={nombreCompleto} />
       <Input autoComplete="tel" label="Teléfono" onChange={(event) => setTelefono(event.target.value)} type="tel" value={telefono} />
+      {!isEditing ? <RecoveryAnswersFields answers={answers} onChange={(next) => { setAnswers(next); onDirtyChange?.(true); }} onLoadError={setValidationError} /> : null}
       <Select label="Rol" onChange={(event) => setRole(event.target.value as StaffRole)} options={roleOptions} value={role} />
       <div className="flex flex-wrap justify-end gap-3 pt-2">
         <Button disabled={isSubmitting} onClick={onCancel} variant="outline">Cancelar</Button>
